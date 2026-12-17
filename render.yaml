@@ -54,6 +54,7 @@ services:
   - type: keyvalue
     name: diffsentry-redis
     plan: free
+    ipAllowList: []
     maxmemoryPolicy: allkeys-lru
 
 databases:
