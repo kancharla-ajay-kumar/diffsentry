@@ -10,7 +10,12 @@ export function AuthProvider({ children }) {
   const [organizations, setOrganizations] = useState([]);
   const [activeOrgId, setActiveOrgId] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [theme, setTheme] = useState("dark");
+  const [theme, setTheme] = useState(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("diffsentry_theme") || "dark";
+    }
+    return "dark";
+  });
   const [toasts, setToasts] = useState([]);
 
   const addToast = useCallback((message, type = "info") => {
@@ -60,13 +65,17 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const savedTheme = localStorage.getItem("diffsentry_theme") || "dark";
-      setTheme(savedTheme);
+    if (typeof document !== "undefined") {
       document.documentElement.classList.remove("dark", "light");
-      document.documentElement.classList.add(savedTheme);
+      document.documentElement.classList.add(theme);
     }
-    refreshSession();
+  }, [theme]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      refreshSession();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [refreshSession]);
 
   const applyAuthData = useCallback((data) => {
