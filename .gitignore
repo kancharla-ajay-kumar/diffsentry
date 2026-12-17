@@ -40,6 +40,8 @@ build/
 
 # Logs and runtime artifacts
 *.log
+*.db
+*.sqlite3
 npm-debug.log*
 yarn-debug.log*
 celerybeat-schedule
