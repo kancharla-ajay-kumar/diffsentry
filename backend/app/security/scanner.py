@@ -209,6 +209,8 @@ def run_bandit_on_python(file_path: str, content: str) -> list[DetectedVulnerabi
 def run_semgrep_if_available(files: dict[str, str]) -> list[DetectedVulnerability]:
     if not shutil.which("semgrep"):
         return []
+    rules_path = os.path.join(os.path.dirname(__file__), "semgrep_rules.yml")
+    config_arg = rules_path if os.path.exists(rules_path) else "auto"
     findings: list[DetectedVulnerability] = []
     with tempfile.TemporaryDirectory() as tmpdir:
         for rel_path, content in list(files.items())[:40]:
@@ -219,10 +221,10 @@ def run_semgrep_if_available(files: dict[str, str]) -> list[DetectedVulnerabilit
                 f.write(content)
         try:
             proc = subprocess.run(
-                ["semgrep", "--config", "auto", "--json", "--quiet", tmpdir],
+                ["semgrep", "--config", config_arg, "--metrics=off", "--json", "--quiet", tmpdir],
                 capture_output=True,
                 text=True,
-                timeout=45,
+                timeout=12,
             )
             if proc.stdout:
                 data = json.loads(proc.stdout)

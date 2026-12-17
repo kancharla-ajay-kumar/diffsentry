@@ -1,7 +1,7 @@
 import hashlib
 import math
 import re
-from typing import Optional
+from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
@@ -41,12 +41,14 @@ def compute_text_embedding(text: str, dim: int = EMBED_DIM) -> list[float]:
     return vec
 
 
-def cosine_similarity(a: list[float], b: list[float]) -> float:
-    if not a or not b or len(a) != len(b):
+def cosine_similarity(a: Any, b: Any) -> float:
+    if a is None or b is None:
         return 0.0
-    dot = sum(x * y for x, y in zip(a, b))
-    na = math.sqrt(sum(x * x for x in a))
-    nb = math.sqrt(sum(y * y for y in b))
+    if len(a) == 0 or len(b) == 0 or len(a) != len(b):
+        return 0.0
+    dot = sum(float(x) * float(y) for x, y in zip(a, b))
+    na = math.sqrt(sum(float(x) * float(x) for x in a))
+    nb = math.sqrt(sum(float(y) * float(y) for y in b))
     if na == 0 or nb == 0:
         return 0.0
     return dot / (na * nb)
@@ -208,12 +210,18 @@ def semantic_search_code(
     if repository_id:
         q = q.filter(CodeEmbedding.repository_id == repository_id)
 
-    rows = q.limit(600).all()
+    dialect_name = db.bind.dialect.name if db.bind else ""
+    if dialect_name == "postgresql":
+        rows = q.order_by(CodeEmbedding.embedding.cosine_distance(query_vec)).limit(max(limit * 4, 32)).all()
+    else:
+        rows = q.limit(600).all()
+
     scored = []
     for row in rows:
         if exclude_files and row.file_path in exclude_files:
             continue
-        score = cosine_similarity(query_vec, row.embedding or [])
+        emb = [] if row.embedding is None else row.embedding
+        score = cosine_similarity(query_vec, emb)
         scored.append(
             {
                 "id": row.id,

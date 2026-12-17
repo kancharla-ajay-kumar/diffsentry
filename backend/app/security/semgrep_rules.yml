@@ -1,0 +1,39 @@
+rules:
+  - id: diffsentry.python.subprocess-shell
+    patterns:
+      - pattern: subprocess.$FUNC(..., shell=True, ...)
+    message: Subprocess invoked with shell=True risks command injection.
+    languages: [python]
+    severity: ERROR
+
+  - id: diffsentry.python.os-system
+    pattern: os.system(...)
+    message: Direct os.system execution risks command injection; use subprocess.run with argument list.
+    languages: [python]
+    severity: ERROR
+
+  - id: diffsentry.python.unsafe-eval-exec
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+    message: Dynamic eval/exec execution can allow arbitrary code execution.
+    languages: [python]
+    severity: ERROR
+
+  - id: diffsentry.python.yaml-unsafe-load
+    pattern: yaml.load($X)
+    message: yaml.load without SafeLoader permits arbitrary object deserialization.
+    languages: [python]
+    severity: WARNING
+
+  - id: diffsentry.js.dangerously-set-inner-html
+    pattern: dangerouslySetInnerHTML
+    message: Unsanitized dangerouslySetInnerHTML can introduce XSS vulnerabilities.
+    languages: [javascript]
+    severity: WARNING
+
+  - id: diffsentry.js.child-process-exec
+    pattern: $CP.exec(...)
+    message: Shell execution via child_process.exec risks command injection; prefer execFile.
+    languages: [javascript]
+    severity: ERROR

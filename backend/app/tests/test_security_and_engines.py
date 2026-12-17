@@ -1,6 +1,15 @@
+import numpy as np
+from app.embeddings.indexer import cosine_similarity
 from app.models.github import Repository
 from app.security.scanner import build_cyclonedx_sbom, parse_dependencies_from_manifest, scan_files_security
 from app.tests.conftest import register_and_auth
+
+
+def test_cosine_similarity_handles_pgvector_numpy_arrays():
+    a = [1.0, 0.0, 0.0]
+    b = np.array([1.0, 0.0, 0.0], dtype=float)
+    assert cosine_similarity(a, b) == 1.0
+    assert cosine_similarity(a, None) == 0.0
 
 
 def test_security_scanner_detects_secrets_and_owasp():
