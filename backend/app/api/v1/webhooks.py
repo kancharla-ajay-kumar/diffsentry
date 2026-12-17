@@ -1,7 +1,7 @@
 import json
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from sqlalchemy.orm import Session
 
 from app.config.settings import get_settings
@@ -19,6 +19,7 @@ router = APIRouter(prefix="/webhooks", tags=["GitHub Webhooks"])
 @router.post("/github", status_code=202)
 async def github_webhook(
     request: Request,
+    background_tasks: BackgroundTasks,
     x_github_event: str = Header(..., alias="X-GitHub-Event"),
     x_github_delivery: str = Header(..., alias="X-GitHub-Delivery"),
     x_hub_signature_256: Optional[str] = Header(default=None, alias="X-Hub-Signature-256"),
@@ -121,9 +122,12 @@ async def github_webhook(
                 db.commit()
                 try:
                     from app.workers.tasks import execute_pr_review_task
-                    task = execute_pr_review_task.delay(review.id, job.id, True)
-                    job.task_id = task.id
-                    db.commit()
+                    if settings.CELERY_TASK_ALWAYS_EAGER:
+                        background_tasks.add_task(execute_pr_review_task, review.id, job.id, True)
+                    else:
+                        task = execute_pr_review_task.delay(review.id, job.id, True)
+                        job.task_id = task.id
+                        db.commit()
                 except Exception:
                     pass
                 return {"status": "queued_review", "review_id": review.id, "delivery_id": x_github_delivery}

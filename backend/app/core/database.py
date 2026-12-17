@@ -11,7 +11,7 @@ class Base(DeclarativeBase):
 
 def _build_engine():
     settings = get_settings()
-    url = settings.DATABASE_URL
+    url = settings.sqlalchemy_database_url
     if url.startswith("sqlite"):
         engine = create_engine(
             url,
