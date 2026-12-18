@@ -212,7 +212,17 @@ def semantic_search_code(
 
     dialect_name = db.bind.dialect.name if db.bind else ""
     if dialect_name == "postgresql":
-        rows = q.order_by(CodeEmbedding.embedding.cosine_distance(query_vec)).limit(max(limit * 4, 32)).all()
+        try:
+            import sqlalchemy as sa
+            from pgvector.sqlalchemy import Vector
+            rows = (
+                q.order_by(sa.cast(CodeEmbedding.embedding, Vector(EMBED_DIM)).cosine_distance(query_vec))
+                .limit(max(limit * 4, 32))
+                .all()
+            )
+        except Exception:
+            db.rollback()
+            rows = q.limit(600).all()
     else:
         rows = q.limit(600).all()
 

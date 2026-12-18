@@ -180,10 +180,20 @@ def sync_repository_data(db: Session, repo: Repository, token: Optional[str] = N
                     )
         synced_prs += 1
 
-    # Fetch code files & dependency manifests for indexing + supply-chain scan
+    # Fetch dependency manifests first, then source code files for indexing
     tree = client.get_repo_tree(repo.full_name, repo.default_branch)
     code_files: dict[str, str] = {}
     discovered_deps: list[dict] = []
+    manifest_paths = [
+        e.get("path", "")
+        for e in tree
+        if e.get("type") == "blob" and e.get("path", "").endswith(("requirements.txt", "package.json"))
+    ]
+    for path in manifest_paths[:10]:
+        manifest_content = client.get_file_content(repo.full_name, path, ref=repo.default_branch)
+        if manifest_content:
+            discovered_deps.extend(parse_dependencies_from_manifest(path, manifest_content))
+
     for entry in tree:
         if entry.get("type") != "blob":
             continue
@@ -192,10 +202,6 @@ def sync_repository_data(db: Session, repo: Repository, token: Optional[str] = N
             content = client.get_file_content(repo.full_name, path, ref=repo.default_branch)
             if content:
                 code_files[path] = content
-        if path.endswith(("requirements.txt", "package.json")):
-            manifest_content = client.get_file_content(repo.full_name, path, ref=repo.default_branch)
-            if manifest_content:
-                discovered_deps.extend(parse_dependencies_from_manifest(path, manifest_content))
 
     index_stats = {"indexed_files": 0, "skipped_files": 0, "chunks_created": 0}
     if code_files:

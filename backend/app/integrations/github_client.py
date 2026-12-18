@@ -83,6 +83,15 @@ class GitHubClient:
         return resp.json().get("tree", [])
 
     def get_file_content(self, full_name: str, path: str, ref: Optional[str] = None) -> Optional[str]:
+        if "Authorization" not in self.headers and ref and self.base_url == "https://api.github.com":
+            try:
+                raw_url = f"https://raw.githubusercontent.com/{full_name}/{ref}/{path.lstrip('/')}"
+                with httpx.Client(timeout=15.0, headers={"User-Agent": "DiffSentry-Bot/1.0"}) as client:
+                    raw_resp = client.get(raw_url)
+                    if raw_resp.status_code == 200:
+                        return raw_resp.text
+            except Exception:
+                pass
         params = {"ref": ref} if ref else {}
         resp = self._request(
             "GET",
